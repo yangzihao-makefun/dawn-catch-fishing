@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dawn Catch — Fish the First Light</title>
+<style>body{margin:0;background:#10222e;color:#f7ead2;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center}h1{margin:8px 0 0;font-size:30px;letter-spacing:3px}.sub{color:#a8c8d8;margin:2px 0 6px}canvas{border:3px solid #d9a441;border-radius:10px;box-shadow:0 0 40px #000;cursor:pointer}.hud{display:flex;gap:18px;margin:8px;font-size:17px;flex-wrap:wrap;justify-content:center}button{background:#d9a441;border:0;padding:7px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-family:inherit}#log{width:940px;min-height:44px;background:#0a1822;border:1px solid #33566b;border-radius:8px;padding:8px 12px;font-size:15px;line-height:1.5}</style></head>
+<body><h1>🎣 DAWN CATCH</h1><div class="sub">Hold SPACE (or mouse) to charge the cast, release to throw. When the bobber plunges, tap SPACE to hook — then keep the needle in the green while reeling.</div>
+<canvas id="c" width="960" height="540"></canvas>
+<div class="hud"><span id="clock">🌅 06:00</span><span id="coins">🪙 0</span><span id="creel">🧺 0 fish</span><span id="rod">🎋 Bamboo rod</span><span id="msg">Hold to cast…</span>
+<button onclick="buyRod()">Upgrade rod (40🪙)</button><button onclick="buyBait()">Better bait (25🪙)</button><button onclick="sellDay()">Sell creel at dock</button><button onclick="newDay()">New dawn ↻</button></div>
+<div id="log">The lake is glass. Somewhere under it, breakfast is deciding.</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const SPECIES=[['Bluegill',2,6,'#7fb069'],['Perch',4,10,'#e0a458'],['Rainbow Trout',9,22,'#e88ca0'],['Largemouth Bass',14,34,'#5b8e7d'],['Golden Koi',40,90,'#f2c14e'],['Old Boot',1,1,'#8a7a68']];
+let state='idle',power=0,dir=1,bob={x:0,y:0},biteAt=0,hooked=null,needle=0,ndir=1,fight=0,coins=0,creel=[],rodLvl=0,baitLvl=0,minutes=360,splashes=[],t=0;
+const RODS=['Bamboo rod','Fibreglass rod','Carbon rod','Dawnwood rod'];
+function msg(s){document.getElementById('msg').textContent=s}
+function log(s){document.getElementById('log').innerHTML=s}
+function hud(){let h=String(Math.floor(minutes/60)).padStart(2,'0'),m=String(minutes%60).padStart(2,'0');
+ document.getElementById('clock').textContent='🌅 '+h+':'+m;
+ document.getElementById('coins').textContent='🪙 '+coins;
+ document.getElementById('creel').textContent='🧺 '+creel.length+' fish ('+creel.reduce((a,f)=>a+f.value,0)+'🪙)';
+ document.getElementById('rod').textContent='🎋 '+RODS[rodLvl]+(baitLvl?' · bait Lv'+baitLvl:'');}
+function cast(){state='waiting';let dist=180+power*5.2+rodLvl*40;bob.x=210+dist;bob.y=330+Math.random()*110;
+ biteAt=t+1400+Math.random()*3200-baitLvl*500;power=0;msg('Waiting for a bite…');splash(bob.x,bob.y,10);}
+function splash(px,py,n){for(let i=0;i<n;i++)splashes.push({x:px,y:py,vx:(Math.random()-.5)*3,vy:-Math.random()*3-1,life:30})}
+function hook(){let r=Math.random()*(100+baitLvl*8);let idx=r<34?0:r<58?1:r<78?2:r<92?3:r<97?4:5;
+ let s=SPECIES[idx];let kg=(0.2+Math.random()*(idx+1)*0.9).toFixed(1);
+ hooked={name:s[0],value:Math.round(s[1]+Math.random()*(s[2]-s[1])),color:s[3],kg};
+ state='reeling';fight=0;needle=0;msg('HOOKED! Keep the needle green — tap SPACE in the zone!');splash(bob.x,bob.y,26);}
+function land(){creel.push(hooked);log('Caught a <b>'+hooked.name+'</b> ('+hooked.kg+' kg, worth '+hooked.value+'🪙). Creel: '+creel.map(f=>f.name+' '+f.value+'🪙').join(' · '));
+ msg('Landed! Hold to cast again.');hooked=null;state='idle';minutes+=18;hud();}
+function escape(why){log('It slipped away — '+why+'. The lake keeps its secrets.');msg('Hold to cast again.');hooked=null;state='idle';minutes+=12;hud();}
+function press(){if(state==='idle'){state='charging';power=0;dir=1}
+ else if(state==='waiting'){if(t>biteAt&&t<biteAt+650)hook();else escape('you struck at a shadow')}
+ else if(state==='reeling'){if(needle>0.32&&needle<0.68){fight+=26+rodLvl*5;splash(bob.x,bob.y,8);if(fight>=100)land()}
+  else{fight-=20;if(fight<-30)escape('the line went slack at the wrong second')}}}
+function release(){if(state==='charging')cast()}
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}});
+addEventListener('keyup',e=>{if(e.code==='Space')release()});
+cv.addEventListener('mousedown',press);addEventListener('mouseup',release);
+function buyRod(){if(rodLvl>=3)return msg('Best rod already.');if(coins<40)return msg('Need 40🪙 for a rod.');coins-=40;rodLvl++;msg('New rod: '+RODS[rodLvl]);hud()}
+function buyBait(){if(coins<25)return msg('Need 25🪙 for bait.');coins-=25;baitLvl++;msg('Bait Lv'+baitLvl+': bites come faster, rarer fish sniff closer.');hud()}
+function sellDay(){let v=creel.reduce((a,f)=>a+f.value,0);if(!v)return msg('Creel is empty.');coins+=v;
+ log('Sold the creel at the dock for <b>'+v+'🪙</b>. The day was worth '+v+' coins and one good story.');creel=[];hud()}
+function newDay(){minutes=360;creel=[];state='idle';hooked=null;log('A new dawn. The lake is glass again.');msg('Hold to cast…');hud()}
+function draw(){t+=16;let g=x.createLinearGradient(0,0,0,540);
+ g.addColorStop(0,'#2b4a67');g.addColorStop(.45,'#e8a56b');g.addColorStop(.58,'#f7d08a');g.addColorStop(.6,'#2e6f8e');g.addColorStop(1,'#123a52');
+ x.fillStyle=g;x.fillRect(0,0,960,540);
+ x.fillStyle='#ffe9a8';x.beginPath();x.arc(760,300,44,0,7);x.fill();
+ x.fillStyle='rgba(255,233,168,.35)';x.beginPath();x.arc(760,300,66,0,7);x.fill();
+ x.fillStyle='#1d3a2a';x.beginPath();x.moveTo(0,322);x.lineTo(180,268);x.lineTo(340,322);x.closePath();x.fill();
+ x.fillStyle='#16301f';for(let i=0;i<9;i++){let px=20+i*36;x.beginPath();x.moveTo(px,322);x.lineTo(px+11,272-(i%3)*14);x.lineTo(px+22,322);x.fill()}
+ x.strokeStyle='rgba(255,255,255,.25)';for(let i=0;i<14;i++){let yy=345+i*14;x.beginPath();
+  for(let px=0;px<960;px+=24)x.lineTo(px,yy+Math.sin(px/60+t/500+i)*2);x.stroke()}
+ x.fillStyle='#6b4a2f';x.fillRect(40,352,190,14);x.fillRect(60,366,12,44);x.fillRect(200,366,12,44);
+ x.fillStyle='#3d5a73';x.beginPath();x.arc(150,300,17,0,7);x.fill();
+ x.fillStyle='#e8b98a';x.beginPath();x.arc(150,296,12,0,7);x.fill();
+ x.fillStyle='#c94f38';x.fillRect(132,282,36,7);x.fillRect(140,272,20,11);
+ x.strokeStyle='#2b2b2b';x.lineWidth=4;x.beginPath();x.moveTo(158,318);x.lineTo(238,238-rodLvl*6);x.stroke();x.lineWidth=1;
+ if(state==='charging'){power+=dir*1.6;if(power>100||power<0)dir*=-1;power=Math.max(0,Math.min(100,power));
+  x.fillStyle='#0a1822';x.fillRect(330,492,300,18);x.fillStyle=power>80?'#e4572e':'#f2c14e';x.fillRect(332,494,power*2.96,14);
+  x.fillStyle='#fff';x.font='15px Georgia';x.fillText('CAST POWER',438,488);}
+ if(state==='waiting'||state==='reeling'){let dip=(state==='waiting'&&t>biteAt&&t<biteAt+650)?9:Math.sin(t/300)*2;
+  x.strokeStyle='rgba(255,255,255,.8)';x.beginPath();x.moveTo(238,238-rodLvl*6);
+  x.quadraticCurveTo((238+bob.x)/2,190,bob.x,bob.y+dip);x.stroke();
+  x.fillStyle='#e4572e';x.beginPath();x.arc(bob.x,bob.y+dip,8,0,7);x.fill();
+  x.fillStyle='#fff';x.beginPath();x.arc(bob.x,bob.y+dip-4,5,0,7);x.fill();
+  x.strokeStyle='rgba(255,255,255,.5)';x.beginPath();x.ellipse(bob.x,bob.y+4,20+Math.sin(t/240)*5,6,0,0,7);x.stroke();
+  if(state==='waiting'&&t>biteAt&&t<biteAt+650){x.fillStyle='#ffe45e';x.font='bold 34px Georgia';x.fillText('!',bob.x-5,bob.y-26)}
+  if(state==='waiting'&&t>biteAt+650)escape('the bite window closed');
+  if(state==='reeling'&&hooked){needle+=ndir*0.016;if(needle>1||needle<0)ndir*=-1;
+   x.fillStyle=hooked.color;x.beginPath();x.ellipse(bob.x+Math.sin(t/90)*16,bob.y+22,30,12,Math.sin(t/90)*.4,0,7);x.fill();
+   x.beginPath();x.moveTo(bob.x-28+Math.sin(t/90)*16,bob.y+22);x.lineTo(bob.x-46+Math.sin(t/90)*16,bob.y+8);x.lineTo(bob.x-46+Math.sin(t/90)*16,bob.y+36);x.fill();
+   x.fillStyle='#0a1822';x.fillRect(280,486,400,20);x.fillStyle='#7fb069';x.fillRect(280+400*.32,486,400*.36,20);
+   x.fillStyle='#ffe45e';x.fillRect(280+needle*400-3,482,6,28);
+   x.fillStyle='#fff';x.font='15px Georgia';x.fillText(hooked.name+' — fight '+Math.max(0,Math.round(fight))+'%',420,478);}}
+ splashes=splashes.filter(s=>s.life-->0);x.fillStyle='rgba(255,255,255,.85)';
+ splashes.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.18;x.fillRect(s.x,s.y,3,3)});
+ requestAnimationFrame(draw);}
+hud();draw();
+</script></body></html>
